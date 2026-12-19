@@ -37,7 +37,9 @@ class Store:
         self.state={i:json.loads(v) for i,v in self.db.execute('select * from state')}
         with gzip.open(ROOT/'course.gz','rt',encoding='utf8') as f:
             self.data={a['id']:a for a in json.load(f)}
+        imported=set()
         for i,v in self.db.execute('select * from extra'):
+            imported.add(i)
             user=json.loads(v)
             base=self.data.get(i,{})
             if 'ex' in user and user['ex']!=base.get('ex'):
@@ -47,6 +49,9 @@ class Store:
             a['search']=norm(' '.join(a[k] for k in ('x','p','r')))
 
         pack=json.loads((ROOT/'books17.json').read_text(encoding='utf8'))
+        self.drills=pack['drills']
+        for key,drills in self.drills.items():
+            if key in self.data and key not in imported:self.data[key]['drills']=drills
         self.phonetics=pack['phonetics']
         self.books=pack['books']
         self.strokes=pack['strokes']
@@ -67,6 +72,8 @@ class Store:
                 for row,entry in enumerate(unit[kind]):
                     base=self.data.get(entry['id'],{})
                     item={'ex':[],**base,**entry,'k':kind,'l':level,'row':row,'unit':index}
+                    if kind=='g' and entry['id'] in self.drills:
+                        item['drills']=self.drills[entry['id']]
                     item['search']=norm(' '.join(item[k] for k in ('x','p','r')))
                     unit[kind][row]=item
                     self.catalog.setdefault(item['id'],item)

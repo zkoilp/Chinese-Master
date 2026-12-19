@@ -58,11 +58,23 @@ def make(a,task,pool,vocab):
 
 def series_for(entry,first,pool,vocab):
     formats=[first]+[n for n in (2,1,5) if n!=first]
-    for step,kind in enumerate(formats,1):
-        q=make(entry,kind,pool,vocab)
+    drills=entry.get('drills')
+    # Bind examples to formats, even when the learner changes the starting order.
+    examples=list({norm(e[0]):e for e in entry['ex']}.values())
+    for step,kind in enumerate(formats[:3],1):
+        variant=entry
+        if drills and kind in (1,5):
+            drill=drills[0 if kind==1 else 1]
+            phrase=drill['example']
+            variant=dict(entry,ex=[phrase],parts=list(norm(phrase[0])),
+                         focus=drill.get('focus'),mistake=drill.get('mistake'))
+        elif examples:
+            example=entry['ex'][0] if drills else examples[(step-1)%len(examples)]
+            variant=dict(entry,ex=[example])
+        q=make(variant,kind,pool,vocab)
         if q is None:
             kind=(3,4,3)[step-1]
-            q=make(entry,kind,pool,vocab)
+            q=make(variant,kind,pool,vocab)
         if q:yield kind,step,q
 
 class Practice:
@@ -132,6 +144,7 @@ class Practice:
         lay=card.layout()
         field=QLineEdit()
         field.setPlaceholderText('Ваш ответ')
+        if self.steps:field.setAlignment(Qt.AlignCenter)
         field.setClearButtonEnabled(True)
         choices=group()
         lay.addWidget(choices)

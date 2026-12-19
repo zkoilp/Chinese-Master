@@ -68,16 +68,18 @@ class SentencePieces(QFrame):
         area.addWidget(line(label('Ваш ответ','sub'),self.count,None,self.clear_button))
         self.tip=label('Выберите слова снизу по порядку.','muted')
         self.tip.setMinimumHeight(34)
+        self.tip.setAlignment(Qt.AlignCenter)
         area.addWidget(self.tip)
-        self.answer=QGridLayout()
+        self.answer=QVBoxLayout()
         area.addLayout(self.answer)
         wrap.addWidget(response)
         self.bank_title=label('Слова для выбора','sub')
+        self.bank_title.setAlignment(Qt.AlignCenter)
         wrap.addWidget(self.bank_title)
-        self.bank=QGridLayout()
+        self.bank=QVBoxLayout()
         wrap.addLayout(self.bank)
         for grid in (self.answer,self.bank):
-            grid.setAlignment(Qt.AlignLeft|Qt.AlignTop)
+            grid.setAlignment(Qt.AlignTop)
             grid.setSpacing(10)
         for i,t in enumerate(options):
             key=btn('',lambda i=i:self.move_piece(i))
@@ -113,8 +115,6 @@ class SentencePieces(QFrame):
         self.redraw()
 
     def redraw(self):
-        width=max(k.width() for k in self.keys)
-        columns=max(1,(self.width()-24)//(width+10))
         self.tip.setVisible(not self.order)
         self.count.setText(f'{len(self.order)} из {len(self.keys)}')
         self.clear_button.setEnabled(bool(self.order))
@@ -123,10 +123,15 @@ class SentencePieces(QFrame):
         self.bank_title.setText('Все слова выбраны' if finished else 'Слова для выбора')
         remaining=[i for i in range(len(self.keys)) if i not in self.order]
         for grid in (self.bank,self.answer):
-            while grid.count():grid.takeAt(0)
+            while grid.count():
+                old=grid.takeAt(0).layout()
+                while old.count():old.takeAt(0)
+                old.deleteLater()
         for grid,seq in [(self.answer,self.order),(self.bank,remaining)]:
             placed=grid is self.answer
-            for n,i in enumerate(seq):
+            available=self.width()-(34 if placed else 0)
+            used=0
+            for i in seq:
                 key=self.keys[i]
                 if key.property('placed')!=placed:
                     key.setProperty('placed',placed)
@@ -137,5 +142,12 @@ class SentencePieces(QFrame):
                         QPushButton#piece:hover {{background:{C.active}; border-color:{C.jade};}}
                         QPushButton#piece:focus {{border:2px solid {C.jade};}}
                     """)
-                grid.addWidget(key,n//columns,n%columns,Qt.AlignLeft)
+                if not used or used+key.width()>available:
+                    row=QHBoxLayout()
+                    row.setSpacing(10)
+                    row.setAlignment(Qt.AlignHCenter)
+                    grid.addLayout(row)
+                    used=0
+                row.addWidget(key)
+                used+=key.width()+row.spacing()
                 key.show()

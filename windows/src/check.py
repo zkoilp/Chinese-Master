@@ -9,6 +9,24 @@ if app.platformName()=='offscreen':
 tmp=tempfile.TemporaryDirectory()
 root=Path(tmp.name)
 s=Store(root)
+from practice import series_for
+vocab={a['x'] for a in s.data.values() if a['k']=='w'}
+topics=[a for a in s.catalog.values() if a.get('drills')]
+assert len(topics)==822
+for a in topics:
+    gap,fix=a['drills']
+    phrases={2:a['ex'][0],1:gap['example'],5:fix['example']}
+    assert len({norm(e[0]) for e in phrases.values()})==3,a['id']
+    for start in phrases:
+        questions=list(series_for(a,start,[],vocab))
+        assert len(questions)==3 and questions[0][0]==start
+        for kind,step,q in questions:
+            zh,py,ru=phrases[kind]
+            assert zh and py and ru and zh in q[-1],a['id']
+            if kind==1:assert q[1].replace('＿＿',q[2])==zh and '＿＿' in q[1]
+            if kind==5:assert norm(q[1])!=norm(q[2]) and sorted(norm(q[1]))==sorted(norm(q[2]))
+            if kind!=1:assert norm(q[2])==norm(zh)
+print('Verified all grammar series',len(topics))
 w=Window(s)
 w.show()
 errors=[]
