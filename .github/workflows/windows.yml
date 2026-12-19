@@ -27,6 +27,22 @@ jobs:
             git commit -m 'Import Windows sources from verified v1.8.0 release'
             git push origin HEAD:refs/heads/windows-release
           }
+      - name: Verify release key against bundled public key
+        if: github.event_name == 'workflow_dispatch' && github.ref_name == 'windows-release'
+        env:
+          CM_SIGNING_KEY: ${{ secrets.CM_SIGNING_KEY }}
+        run: |
+          $private = [Security.Cryptography.RSA]::Create()
+          $public = [Security.Cryptography.RSA]::Create()
+          $private.ImportPkcs8PrivateKey([Convert]::FromBase64String($env:CM_SIGNING_KEY), [ref]$null)
+          $public.FromXmlString((Get-Content windows/src/public.xml -Raw))
+          $challenge = [Security.Cryptography.RandomNumberGenerator]::GetBytes(32)
+          $algo = [Security.Cryptography.HashAlgorithmName]::SHA256
+          $pad = [Security.Cryptography.RSASignaturePadding]::Pkcs1
+          $signature = $private.SignData($challenge, $algo, $pad)
+          if (!$public.VerifyData($challenge, $signature, $algo, $pad)) { throw 'Signing key mismatch' }
+          $private.Dispose()
+          $public.Dispose()
       - name: Restore pinned runtime
         run: python tools/runtime.py
       - name: Build isolated test package
