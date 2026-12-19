@@ -1,0 +1,58 @@
+name: Windows x64
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*.*.*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Import verified 1.8.0 sources on first manual run
+        if: github.event_name == 'workflow_dispatch' && github.ref_name == 'main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download v1.8.0 -p Windows-source.zip
+          if ((Get-FileHash Windows-source.zip).Hash -ne '80DD03C7A66CB8E2F015F1B57823520BF96FCC00CD00B5F5A24A7D919B785F9A') { throw 'Archive mismatch' }
+          Expand-Archive Windows-source.zip source
+          Copy-Item source/windows,source/tools,source/WINDOWS.md,source/.gitignore,source/.gitattributes -Destination . -Recurse
+          git ls-remote --exit-code origin refs/heads/windows-release
+          if ($LASTEXITCODE -eq 2) {
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git add windows tools WINDOWS.md .gitignore .gitattributes
+            git commit -m 'Import Windows sources from verified v1.8.0 release'
+            git push origin HEAD:refs/heads/windows-release
+          }
+      - name: Restore pinned runtime
+        run: python tools/runtime.py
+      - name: Build isolated test package
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          $rsa=[Security.Cryptography.RSA]::Create(3072)
+          $rsa.ToXmlString($false) | Set-Content windows/src/public.xml
+          $env:CM_SIGNING_KEY=[Convert]::ToBase64String($rsa.ExportPkcs8PrivateKey())
+          ./tools/build.ps1
+      - name: Build signed release
+        if: github.ref_type == 'tag' && github.event_name == 'push'
+        env:
+          CM_SIGNING_KEY: ${{ secrets.CM_SIGNING_KEY }}
+        run: ./tools/build.ps1
+      - name: Verify installer and learning interface
+        env:
+          QT_QPA_PLATFORM: offscreen
+        run: |
+          windows/runtime/python.exe -B -X utf8 tools/test.py
+          if ($LASTEXITCODE) { exit 1 }
+          windows/runtime/python.exe -B -X utf8 windows/src/check.py
+      - name: Publish stable release
+        if: github.ref_type == 'tag' && github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v=(Get-Content windows/src/VERSION -Raw).Trim()
+          $file="out/Chinese-Master-$v-x64.exe"
+          gh release create "v$v" $file "$file.sha256" "$file.sig" --verify-tag --generate-notes --title "Chinese Master $v" --notes-file windows/Changes.md
