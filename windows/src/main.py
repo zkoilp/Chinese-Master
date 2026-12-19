@@ -179,7 +179,7 @@ def run():
     sys.excepthook=error
     window.show()
     marker=os.environ.pop('CM_READY',None)
-    if marker and Path(marker)==Path(__file__).resolve().parents[1]/'.ready':
+    if marker and Path(marker).resolve()==Path(__file__).resolve().parents[1]/'.ready':
         QTimer.singleShot(1000,lambda:Path(marker).touch())
     window.updates.start()
     return app.exec()
