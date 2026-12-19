@@ -142,7 +142,7 @@ for i,u in enumerate(s.units):
     check()
     assert w.area.widget().findChild(QListWidget).count()==len(u['w'])
     click('Начать карточки')
-    assert len(w.deck)==min(15,len(u['w'])) and all(z['unit']==i for z in w.deck)
+    assert len(w.deck)==len(u['w']) and all(z['unit']==i for z in w.deck)
     click('Завершить')
     click('Вернуться к уроку')
     click('Грамматика   3')
@@ -231,7 +231,7 @@ w.choose_path()
 click('Учиться по урокам')
 click('Начать карточки')
 initial={z['id'] for z in w.deck}
-assert len(initial)==15
+assert initial=={a['id'] for a in s.units[0]['w']}
 def answer(correct):
     options=[b.accessibleName() for b in w.area.widget().findChildren(QPushButton) if b.accessibleName()]
     assert len(set(options))==4
@@ -242,7 +242,7 @@ for j in range(6):
     answer(False)
     click('Дальше' if j<5 else 'Начать заново')
 assert w.round_number==2 and not w.misses and w.position==0 and initial=={z['id'] for z in w.deck}
-for j in range(15):
+for j in range(len(initial)):
     answer(j>=5)
     click('Дальше')
 assert len(w.misses)==5 and w.round_number==2
@@ -312,6 +312,9 @@ for level,count in enumerate([15,15,18,20],1):
     assert len(s.units)==count
     for i,unit in enumerate(s.units):
         assert unit['w'] and unit['g']
+        w.start_cards(unit['w'])
+        assert sorted(z['id'] for z in w.deck)==sorted(z['id'] for z in unit['w'])
+        check()
         for word in unit['w']:
             assert word['l']==level and word['unit']==i
             assert len(w.short_answer(word))<=30
@@ -333,8 +336,10 @@ for lv in [1,2,3,4,5]:
     check()
     if lv==2:w.grab().save('screen171.png')
     if lv<=4:
-        click('Урок 1')
-        assert all(z['l']==lv and z['unit']==0 for z in w.deck)
+        longest=max(range(len(s.units)),key=lambda i:len(s.units[i]['w']))
+        click(f'Урок {longest+1}')
+        assert len(w.deck)==len(s.units[longest]['w'])
+        assert all(z['l']==lv and z['unit']==longest for z in w.deck)
 w.level.setCurrentIndex(1)
 w.lesson('g',1)
 click('Начать упражнения')

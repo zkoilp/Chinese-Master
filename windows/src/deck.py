@@ -76,7 +76,7 @@ class Deck:
         review=[a for a in words if due(a)]
         buttons=[btn(f'Все слова HSK {level}',lambda:start(words),'main')]
         if review:buttons.append(btn(f'Повторить сегодня · {len(review)}',lambda:start(review)))
-        self.add(line(*buttons,None,label('До 15 слов за один подход','muted')))
+        self.add(line(*buttons,None,label('Все слова выбранного набора','muted')))
         units=self.store.units or [dict(w=words[j:j+15],title=words[j]['x']+' — '+words[min(j+14,len(words)-1)]['x'],py=words[j]['p']+' — '+words[min(j+14,len(words)-1)]['p'],ru='Подборка курса') for j in range(0,len(words),15)]
         self.add(label('По урокам учебника' if self.store.units else 'По подборкам курса','section'))
         columns=3 if self.area.width()>1060 else 2 if self.area.width()>700 else 1
@@ -121,7 +121,6 @@ class Deck:
             if a['k']!='w' or not a['r'].strip() or a['x'] in seen:continue
             seen.add(a['x'])
             self.deck.append(a)
-            if len(self.deck)==15:break
         if not self.deck:return self.alert('В подборке нет слов с переводом.')
         self.card_back=back
         self.from_cards=from_cards
