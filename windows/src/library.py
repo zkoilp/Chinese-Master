@@ -89,7 +89,7 @@ class Library:
                 rule.layout().addWidget(label(title,'muted'))
                 rule.layout().addWidget(label(t,'pin' if title=='Как строится фраза' else 'sub' if title=='Тема' else ''))
         elif a['k']=='g':self.add(label('Пункт программы HSK. Подробный урок пока не добавлен.','muted'))
-        practice=btn('Карточка',lambda:self.start_cards([a])) if a['k']=='w' else btn('Закрепить правило',lambda:self.begin([a],1,2))
+        practice=btn('Карточка',lambda:self.start_cards([a])) if a['k']=='w' else btn('Закрепить правило',lambda:self.begin([a],1,2,series=True))
         self.add(line(btn('Запомнил  →',grade,'main'),practice,*([writing_button(self,a['x'],chars)] if a['k']=='w' else []),btn('Повторить позже',lambda:grade(1))))
         if a['k']=='h':
             words=[w for w in self.store.data.values() if w['k']=='w' and a['x'] in w['x'] and w['x']!=a['x']][:5]

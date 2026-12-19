@@ -59,8 +59,9 @@ class Textbook:
                 self.start_cards(shuffle(seq),lambda:self.lesson('w',index))
             self.add(line(selection,btn('Начать карточки',run,'main')))
         else:
+            self.add(label(f'{len(items)*3} заданий · по 3 на тему. С чего начнём?', 'muted'))
             formats=combo(['Собрать предложение','Вставить пропущенное слово','Найти и исправить ошибку'])
-            self.add(line(formats,btn('Начать упражнения',lambda:self.begin(items,len(items),[2,1,5][formats.currentIndex()]),'main')))
+            self.add(line(formats,btn('Начать упражнения',lambda:self.begin(items,len(items),[2,1,5][formats.currentIndex()],series=True),'main')))
         self.add(view,1)
         self.add(line(btn('Открыть',open_row,'main'),None,label('Двойной щелчок открывает запись','muted')))
 

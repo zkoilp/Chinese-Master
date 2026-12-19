@@ -147,7 +147,7 @@ for i,u in enumerate(s.units):
     click('Вернуться к уроку')
     click('Грамматика   3')
     click('Начать упражнения')
-    assert len(w.queue)==3 and all(a['unit']==i and a['k']=='g' for a,q in w.queue)
+    assert len(w.queue)==9 and w.steps==[(2,1),(1,2),(5,3)]*3 and all(a['unit']==i and a['k']=='g' for a,q in w.queue)
     check()
 w.lesson('w',0)
 w.area.widget().findChildren(QComboBox)[0].setCurrentIndex(12)
@@ -327,7 +327,7 @@ for level,count in enumerate([15,15,18,20],1):
     check()
     w.area.widget().findChildren(QComboBox)[1].setCurrentIndex(2)
     click('Начать упражнения')
-    assert w.task==5 and len(w.queue)==len(s.units[-1]['g'])
+    assert w.task==5 and len(w.queue)==3*len(s.units[-1]['g'])
 print('Checked 68 lessons and 687 grammar exercises')
 
 for lv in [1,2,3,4,5]:

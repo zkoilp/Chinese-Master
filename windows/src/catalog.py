@@ -192,7 +192,7 @@ class Catalog:
                 self.detail(current(),True)
         def train():
             seq=model.rows
-            if k=='g':self.begin(shuffle(seq),15,-2)
+            if k=='g':self.begin(shuffle(seq),15,2,series=True)
             else:self.start_cards(shuffle(seq))
         def fill(*_,target=0):
             key=norm(search.text())

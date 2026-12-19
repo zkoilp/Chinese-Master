@@ -39,6 +39,7 @@ def make(a,task,pool,vocab):
         reason=explanation+'\n'+zh+'  '+p+'\n'+ru
         if task in (3,4):return TASKS[task],ru if task==3 else zh,zh if task==3 else ru,[],reason
         parts=a.get('parts') or tokens(zh.strip('！。？，.!?'),vocab)
+        if parts==['没关系']:parts=['没','关系']
         if len(set(parts))<2:continue
         if task in (0,1):
             targets=[z for z in parts if z in x and not re.search(r'\W',z)]
@@ -55,8 +56,18 @@ def make(a,task,pool,vocab):
             return 'Исправьте порядок слов · '+ru,a.get('mistake') or ''.join(mixed),answer,[],reason
         return 'Введите фразу в правильном порядке',' / '.join(mixed),answer,[],reason
 
+def series_for(entry,first,pool,vocab):
+    formats=[first]+[n for n in (2,1,5) if n!=first]
+    for step,kind in enumerate(formats,1):
+        q=make(entry,kind,pool,vocab)
+        if q is None:
+            kind=(3,4,3)[step-1]
+            q=make(entry,kind,pool,vocab)
+        if q:yield kind,step,q
+
 class Practice:
-    def begin(self,items,count,task=-1,direction=0,blind=False,minutes=0,exam=False):
+    def begin(self,items,count,task=-1,direction=0,blind=False,minutes=0,exam=False,series=False):
+        self.steps=[]
         self.queue=[]
         self.exam=exam
         self.task=task
@@ -67,7 +78,12 @@ class Practice:
         if items and 'unit' in items[0] and all(a.get('unit')==items[0]['unit'] for a in items):
             pool=self.store.units[items[0]['unit']][items[0]['k']]
         vocab={a['x'] for a in self.store.data.values() if a['k']=='w'}
-        for a in items:
+        for a in items[:count] if series else items:
+            if series:
+                for kind,step,q in series_for(a,task,pool,vocab):
+                    self.queue.append((a,q))
+                    self.steps.append((kind,step))
+                continue
             if task==-1:
                 f,t=FIELDS[direction]
                 if not a[f] or not a[t]:continue
@@ -85,9 +101,12 @@ class Practice:
         if len(self.done)==len(self.queue):return self.results()
         a,(title,prompt,answer,options,why)=self.queue[len(self.done)]
         self.current=a
+        if self.steps:
+            self.task,step=self.steps[len(self.done)]
         self.page('Карточки' if self.task==-1 else 'Экзамен' if self.exam else 'Практика')
         if a['k']=='g' and not self.exam:
-            self.add(line(btn('←  Назад к правилу',lambda:show_rule(self,a)),None))
+            badge=label(f'Тема  ·  {a["x"]}     /     Шаг {step} из 3','pin') if self.steps else None
+            self.add(line(btn('←  Назад к правилу',lambda:show_rule(self,a)),None,badge))
         clock=label('','pin')
         self.add(line(label(f'Задание {len(self.done)+1} из {len(self.queue)}','sub'),None,clock,btn('Завершить',self.results)))
         if self.deadline:
@@ -106,7 +125,8 @@ class Practice:
         self.add(progress)
         focus=han(prompt,min(120,self.hanzi_size+24) if self.task==-1 and len(prompt)<=4 and re.search('[一-鿿]',prompt) else self.hanzi_size if len(prompt)<8 else 25)
         focus.setAlignment(Qt.AlignCenter)
-        focus.setMinimumHeight(200 if self.task==-1 else 124)
+        focus.setMinimumHeight(200 if self.task==-1 else 64 if self.task==2 else 100)
+        if self.task==2:focus.setStyleSheet('font-size:22px; font-weight:500;')
         card=box(label(title,'muted'),focus)
         self.add(card)
         lay=card.layout()
@@ -163,7 +183,10 @@ class Practice:
         elif options:
             pieces=SentencePieces(self,a,options)
             c.addWidget(pieces)
-            c.addWidget(btn('Проверить' if not self.exam else 'Ответить',lambda:submit(pieces.value()) if pieces.order else None,'main'))
+            confirm=btn('Ответить' if self.exam else 'Проверить',lambda:submit(pieces.value()),'main')
+            confirm.setEnabled(False)
+            pieces.complete.connect(confirm.setEnabled)
+            c.addWidget(confirm)
         else:
             c.addWidget(field)
             c.addWidget(btn('Проверить' if not self.exam else 'Ответить',lambda:submit(field.text()),'main'))
@@ -178,7 +201,15 @@ class Practice:
         errors=[r for r in self.done if r[4]<3]
         errors.extend((a,q[1],'—',q[2],0,q[4]) for a,q in self.queue[len(self.done):])
         if errors:
-            self.add(btn('Повторить ошибки',lambda:self.begin([r[0] for r in errors],total,self.task,self.direction,self.blind),'main'))
+            def retry():
+                if not self.steps:
+                    return self.begin([r[0] for r in errors],total,self.task,self.direction,self.blind)
+                indices=[i for i in range(total) if i>=len(self.done) or self.done[i][4]<3]
+                self.queue=[self.queue[i] for i in indices]
+                self.steps=[self.steps[i] for i in indices]
+                self.done=[]
+                self.question()
+            self.add(btn('Повторить ошибки',retry,'main'))
         first=self.queue[0][0]
         if 'unit' in first and self.level.currentIndex()<4:
             self.add(btn('Вернуться к уроку',lambda:self.back_to_unit(first),'main'))

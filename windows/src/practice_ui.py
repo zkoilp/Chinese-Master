@@ -47,6 +47,8 @@ def reading(parent,entry,t):
     return entry.get('pins',{}).get(t) or ' '.join(parent.store.phonetics.get(c,c) for c in t)
 
 class SentencePieces(QFrame):
+    complete=Signal(bool)
+
     def __init__(self,parent,entry,options):
         super().__init__()
         self.options=options
@@ -54,45 +56,86 @@ class SentencePieces(QFrame):
         self.keys=[]
         wrap=QVBoxLayout(self)
         wrap.setContentsMargins(0,0,0,0)
-        wrap.addWidget(label('Ваш ответ','sub'))
+        wrap.setSpacing(12)
+        response=QFrame()
+        response.setObjectName('response')
+        response.setStyleSheet(f'QFrame#response {{ background:{C.soft}; border:1px solid {C.active}; border-radius:16px; }}')
+        area=QVBoxLayout(response)
+        area.setContentsMargins(16,12,16,14)
+        area.setSpacing(10)
+        self.count=label('','pin')
+        self.clear_button=btn('Очистить',self.clear_answer,'ghost')
+        area.addWidget(line(label('Ваш ответ','sub'),self.count,None,self.clear_button))
+        self.tip=label('Выберите слова снизу по порядку.','muted')
+        self.tip.setMinimumHeight(34)
+        area.addWidget(self.tip)
         self.answer=QGridLayout()
-        wrap.addLayout(self.answer)
-        self.tip=label('Выберите слова ниже. Нажмите на слово в ответе, чтобы вернуть его.','muted')
-        wrap.addWidget(self.tip)
+        area.addLayout(self.answer)
+        wrap.addWidget(response)
+        self.bank_title=label('Слова для выбора','sub')
+        wrap.addWidget(self.bank_title)
         self.bank=QGridLayout()
         wrap.addLayout(self.bank)
+        for grid in (self.answer,self.bank):
+            grid.setAlignment(Qt.AlignLeft|Qt.AlignTop)
+            grid.setSpacing(10)
         for i,t in enumerate(options):
             key=btn('',lambda i=i:self.move_piece(i))
             key.setAccessibleName(t)
             layout=QVBoxLayout(key)
-            layout.setContentsMargins(8,4,8,4)
-            layout.setSpacing(2)
+            layout.setContentsMargins(10,4,10,4)
+            layout.setSpacing(1)
             for part in [han(t,21),label(reading(parent,entry,t),'pin')]:
                 part.setAlignment(Qt.AlignCenter)
                 part.setAttribute(Qt.WA_TransparentForMouseEvents)
                 part.setWordWrap(False)
                 layout.addWidget(part)
             key.setObjectName('piece')
-            key.setStyleSheet('QPushButton#piece {min-height:74px; max-height:74px; padding:0;}')
-            key.setMinimumWidth(max(72,layout.minimumSize().width()))
+            key.setFixedSize(max(78,layout.minimumSize().width()+8),68)
             self.keys.append(key)
         self.redraw()
+
     def value(self):
         return ''.join(self.options[i] for i in self.order)
+
+    def clear_answer(self):
+        self.order.clear()
+        self.redraw()
+
     def move_piece(self,i):
         if i in self.order:self.order.remove(i)
         else:self.order.append(i)
         self.redraw()
+        self.keys[i].setFocus()
+
     def resizeEvent(self,event):
         super().resizeEvent(event)
         self.redraw()
+
     def redraw(self):
-        columns=max(1,min(6,self.width()//(max(k.minimumWidth() for k in self.keys)+12)))
+        width=max(k.width() for k in self.keys)
+        columns=max(1,(self.width()-24)//(width+10))
         self.tip.setVisible(not self.order)
+        self.count.setText(f'{len(self.order)} из {len(self.keys)}')
+        self.clear_button.setEnabled(bool(self.order))
+        finished=len(self.order)==len(self.keys)
+        self.complete.emit(finished)
+        self.bank_title.setText('Все слова выбраны' if finished else 'Слова для выбора')
+        remaining=[i for i in range(len(self.keys)) if i not in self.order]
         for grid in (self.bank,self.answer):
             while grid.count():grid.takeAt(0)
-        for grid,seq in [(self.answer,self.order),(self.bank,[i for i in range(len(self.keys)) if i not in self.order])]:
+        for grid,seq in [(self.answer,self.order),(self.bank,remaining)]:
+            placed=grid is self.answer
             for n,i in enumerate(seq):
-                grid.addWidget(self.keys[i],n//columns,n%columns)
-
-
+                key=self.keys[i]
+                if key.property('placed')!=placed:
+                    key.setProperty('placed',placed)
+                    key.setToolTip('Вернуть в набор' if placed else 'Добавить в ответ')
+                    border=C.jade if placed else C.guide
+                    key.setStyleSheet(f"""
+                        QPushButton#piece {{background:{C.paper}; border:1px solid {border}; border-radius:12px; padding:0; min-height:66px; max-height:66px;}}
+                        QPushButton#piece:hover {{background:{C.active}; border-color:{C.jade};}}
+                        QPushButton#piece:focus {{border:2px solid {C.jade};}}
+                    """)
+                grid.addWidget(key,n//columns,n%columns,Qt.AlignLeft)
+                key.show()
