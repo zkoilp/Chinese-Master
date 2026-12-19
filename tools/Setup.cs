@@ -61,10 +61,15 @@ class Setup {
         }catch(Exception e){
             if(child!=null&&!child.HasExited)child.Kill();
             if(previous!=null&&File.Exists(previous))Run(previous,null);
+            if(args.Length==1 && args[0]=="--portable"){
+                File.WriteAllText(Path.Combine(root,"install-error.txt"),e.ToString());
+                return 1;
+            }
             MessageBox.Show("Установка не завершена. "+e.Message,"Chinese Master");
             return 1;
         }
         }
     }
 }
+
 

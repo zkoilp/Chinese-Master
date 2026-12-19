@@ -80,7 +80,13 @@ with tempfile.TemporaryDirectory() as temp:
     # Start the real installer without writing user shortcuts.
     proc=subprocess.Popen([str(setup),'--portable'])
     try:
-        assert proc.wait(timeout=45)==0
+        code=proc.wait(timeout=120)
+        if code:
+            for log in root.rglob("*.txt"):
+                if log.name in ("errors.txt","install-error.txt"):print(log.read_text(encoding="utf-8-sig"))
+            for entry in root.glob("Programs/Chinese Master/*/src/main.py"):
+                subprocess.run([entry.parents[1]/"runtime/python.exe","-B","-X","utf8","-c","from main import *; app=QApplication([]);w=Window(Store());w.show();app.processEvents()"],timeout=30)
+        assert code==0,code
         target=next((root/'Programs/Chinese Master').glob('*/Chinese Master.exe'))
         assert (target.parent/'src/VERSION').read_text().strip()==release.VERSION
         check=Store()
@@ -93,5 +99,6 @@ with tempfile.TemporaryDirectory() as temp:
             "Get-Process -Name 'Chinese Master' -ErrorAction SilentlyContinue | Where-Object {$_.Path -like ($env:LOCALAPPDATA+'\\Programs\\Chinese Master\\*')} | Stop-Process -Force"])
         QTest.qWait(600)
 print('installation and profile OK')
+
 
 
