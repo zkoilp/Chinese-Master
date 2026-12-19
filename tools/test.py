@@ -17,8 +17,8 @@ for s in ('1.8','1.8.0-rc.2','01.1.1','../1.2.3'):
     except ValueError:continue
     raise AssertionError(s)
 with tempfile.TemporaryDirectory() as temp:
-    root=Path(temp)
-    os.environ['LOCALAPPDATA']=temp
+    root=Path(temp).resolve()
+    os.environ['LOCALAPPDATA']=str(root)
     store=Store()
     store.option('level',2)
     a=store.level('w')[0]
