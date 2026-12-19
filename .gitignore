@@ -1,0 +1,16 @@
+windows/runtime/
+windows/*.exe
+windows/*.png
+**/__pycache__/
+out/
+*.sqlite*
+*.dpapi
+*.pfx
+*.key
+*.pem
+
+!windows/runtime/
+windows/runtime/*
+!windows/runtime/python312._pth
+!windows/runtime/Qt-*.txt
+/*.png
