@@ -181,6 +181,8 @@ def run():
     marker=os.environ.pop('CM_READY',None)
     if marker and Path(marker).resolve()==Path(__file__).resolve().parents[1]/'.ready':
         QTimer.singleShot(1000,lambda:Path(marker).touch())
+        if window.store.pref.get('attempted')==VERSION:
+            QTimer.singleShot(1500,lambda:window.toast('Chinese Master обновлён до '+VERSION))
     window.updates.start()
     return app.exec()
 
